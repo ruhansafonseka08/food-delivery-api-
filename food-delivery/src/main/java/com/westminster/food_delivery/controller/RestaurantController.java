@@ -1,6 +1,8 @@
 package com.westminster.food_delivery.controller;
 
+import com.westminster.food_delivery.model.MenuItem;
 import com.westminster.food_delivery.model.Restaurant;
+import com.westminster.food_delivery.service.MenuItemService;
 import com.westminster.food_delivery.service.RestaurantService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.HttpStatus;
@@ -15,10 +17,13 @@ import java.util.List;
 public class RestaurantController {
 
     private final RestaurantService restaurantService;
+    private final MenuItemService menuItemService;
 
     // Constructor injection
-    public RestaurantController(RestaurantService restaurantService) {
+    public RestaurantController(RestaurantService restaurantService,
+                                MenuItemService menuItemService) {
         this.restaurantService = restaurantService;
+        this.menuItemService = menuItemService;
     }
 
     @Operation(summary = "List all restaurants")
@@ -31,6 +36,12 @@ public class RestaurantController {
     @GetMapping("/{id}")
     public Restaurant getById(@PathVariable Long id) {
         return restaurantService.getById(id);
+    }
+
+    @Operation(summary = "List the menu items of a restaurant")
+    @GetMapping("/{id}/menu-items")
+    public List<MenuItem> getMenuItems(@PathVariable Long id) {
+        return menuItemService.getByRestaurantId(id);
     }
 
     @Operation(summary = "Create a restaurant")
