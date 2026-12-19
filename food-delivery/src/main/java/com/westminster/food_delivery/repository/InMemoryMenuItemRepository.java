@@ -57,4 +57,12 @@ public class InMemoryMenuItemRepository implements MenuItemRepository {
     public void deleteById(Long id) {
         menuItems.remove(id);
     }
+
+    @Override
+    public List<MenuItem> findByRestaurantId(Long restaurantId) {
+        // Keep only the items whose restaurantId matches
+        return menuItems.values().stream()
+                .filter(item -> item.getRestaurantId().equals(restaurantId))
+                .toList();
+    }
 }
