@@ -22,6 +22,9 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import com.westminster.food_delivery.model.OrderSummary;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 // Business logic for orders, including the key operation: place an order and assign a courier
 @Service
@@ -57,6 +60,25 @@ public class OrderService {
     public Order getById(Long id) {
         return orderRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Order " + id + " not found"));
+    }
+    // Summary using streams: count, total revenue, average and orders grouped by status
+    public OrderSummary getSummary() {
+        List<Order> orders = orderRepository.findAll();
+
+        double totalRevenue = orders.stream()
+                .mapToDouble(Order::getTotalPrice)
+                .sum();
+
+        double average = orders.isEmpty() ? 0.0 : totalRevenue / orders.size();
+
+        Map<String, Long> byStatus = orders.stream()
+                .collect(Collectors.groupingBy(Order::getStatus, Collectors.counting()));
+
+        return new OrderSummary(
+                orders.size(),
+                Math.round(totalRevenue * 100.0) / 100.0,
+                Math.round(average * 100.0) / 100.0,
+                byStatus);
     }
 
     // The key business operation: checks every rule first, and only saves if all are met

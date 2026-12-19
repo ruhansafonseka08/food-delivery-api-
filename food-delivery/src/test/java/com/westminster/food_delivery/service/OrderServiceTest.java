@@ -4,11 +4,7 @@ import com.westminster.food_delivery.config.FeeRule;
 import com.westminster.food_delivery.exception.BadRequestException;
 import com.westminster.food_delivery.exception.ConflictException;
 import com.westminster.food_delivery.exception.NotFoundException;
-import com.westminster.food_delivery.model.Courier;
-import com.westminster.food_delivery.model.MenuItem;
-import com.westminster.food_delivery.model.Order;
-import com.westminster.food_delivery.model.OrderRequest;
-import com.westminster.food_delivery.model.Restaurant;
+import com.westminster.food_delivery.model.*;
 import com.westminster.food_delivery.repository.CourierRepository;
 import com.westminster.food_delivery.repository.MenuItemRepository;
 import com.westminster.food_delivery.repository.OrderRepository;
@@ -179,5 +175,20 @@ class OrderServiceTest {
         when(orderRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> orderService.getById(99L));
+    }
+
+    @Test
+    void getSummary_calculatesTotalsAndGroupsByStatus() {
+        Order o1 = new Order(1L, "A", 1L, List.of(), null, 1L, 10.00, "DELIVERED");
+        Order o2 = new Order(2L, "B", 1L, List.of(), null, 2L, 20.00, "DELIVERED");
+        Order o3 = new Order(3L, "C", 1L, List.of(), null, 3L, 30.00, "ON_DELIVERY");
+        when(orderRepository.findAll()).thenReturn(List.of(o1, o2, o3));
+
+        OrderSummary summary = orderService.getSummary();
+
+        assertEquals(3, summary.getTotalOrders());
+        assertEquals(60.00, summary.getTotalRevenue(), 0.001);
+        assertEquals(20.00, summary.getAverageOrderValue(), 0.001);
+        assertEquals(2L, summary.getOrdersByStatus().get("DELIVERED"));
     }
 }

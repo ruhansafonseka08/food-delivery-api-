@@ -1,4 +1,5 @@
 package com.westminster.food_delivery.controller;
+import com.westminster.food_delivery.model.OrderSummary;
 
 import com.westminster.food_delivery.model.Order;
 import com.westminster.food_delivery.model.OrderRequest;
@@ -7,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 
 import java.util.List;
 
@@ -32,6 +34,12 @@ public class OrderController {
     @GetMapping
     public List<Order> getAll() {
         return orderService.getAll();
+    }
+
+    @Operation(summary = "Summary of all orders: count, total revenue, average and orders by status")
+    @GetMapping("/summary")
+    public OrderSummary getSummary() {
+        return orderService.getSummary();
     }
 
     @Operation(summary = "Get an order by ID")
