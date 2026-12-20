@@ -1,7 +1,9 @@
 package com.westminster.food_delivery.controller;
 
 import com.westminster.food_delivery.model.MenuItem;
+import com.westminster.food_delivery.model.PopularItemReport;
 import com.westminster.food_delivery.service.MenuItemService;
+import com.westminster.food_delivery.service.PopularItemService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,16 +17,25 @@ import java.util.List;
 public class MenuItemController {
 
     private final MenuItemService menuItemService;
+    private final PopularItemService popularItemService;
 
     // Constructor injection
-    public MenuItemController(MenuItemService menuItemService) {
+    public MenuItemController(MenuItemService menuItemService,
+                              PopularItemService popularItemService) {
         this.menuItemService = menuItemService;
+        this.popularItemService = popularItemService;
     }
 
     @Operation(summary = "List all menu items")
     @GetMapping
     public List<MenuItem> getAll() {
         return menuItemService.getAll();
+    }
+
+    @Operation(summary = "Most popular menu items by number of orders (extension); use ?limit=3")
+    @GetMapping("/popular")
+    public List<PopularItemReport> getPopular(@RequestParam(defaultValue = "3") int limit) {
+        return popularItemService.getPopularItems(limit);
     }
 
     @Operation(summary = "Get a menu item by ID")
