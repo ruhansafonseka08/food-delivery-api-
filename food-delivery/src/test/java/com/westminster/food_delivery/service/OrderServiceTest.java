@@ -25,6 +25,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
 
+    // Fake repositories and fee rule created by Mockito
     @Mock
     private OrderRepository orderRepository;
 
@@ -78,6 +80,7 @@ class OrderServiceTest {
         return request;
     }
 
+    // Success case: the order is saved with the right total and the courier becomes busy
     @Test
     void placeOrder_validRequest_savesOrderWithFeeAndBusyCourier() {
         Courier courier = new Courier(1L, "Kasun Perera", true);
@@ -99,6 +102,7 @@ class OrderServiceTest {
         verify(courierRepository).save(courier);
     }
 
+    // Rule 1: items from different restaurants must be rejected with 400 and nothing saved
     @Test
     void placeOrder_itemsFromDifferentRestaurants_throwsBadRequest() {
         OrderRequest request = validRequest();
@@ -111,6 +115,7 @@ class OrderServiceTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
+    // Rule 2: a specifically requested courier who is busy must be rejected with 409
     @Test
     void placeOrder_requestedCourierBusy_throwsConflict() {
         OrderRequest request = validRequest();
@@ -125,6 +130,7 @@ class OrderServiceTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
+    // Rule 2: if every courier is busy, no courier can be assigned (409)
     @Test
     void placeOrder_noCourierAvailable_throwsConflict() {
         Courier busyCourier = new Courier(5L, "Ruwan Jayasinghe", false);
@@ -137,6 +143,7 @@ class OrderServiceTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
+    // A restaurant that does not exist gives 404
     @Test
     void placeOrder_missingRestaurant_throwsNotFound() {
         OrderRequest request = validRequest();
@@ -146,6 +153,7 @@ class OrderServiceTest {
         assertThrows(NotFoundException.class, () -> orderService.placeOrder(request));
     }
 
+    // An order with no items is invalid input (400)
     @Test
     void placeOrder_noItems_throwsBadRequest() {
         OrderRequest request = validRequest();
@@ -154,6 +162,7 @@ class OrderServiceTest {
         assertThrows(BadRequestException.class, () -> orderService.placeOrder(request));
     }
 
+    // A scheduled delivery in the past is rejected (400)
     @Test
     void placeOrder_scheduledTimeInPast_throwsBadRequest() {
         OrderRequest request = validRequest();
@@ -170,6 +179,7 @@ class OrderServiceTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
+    // F4: an order ID that does not exist gives 404
     @Test
     void getById_missingId_throwsNotFound() {
         when(orderRepository.findById(99L)).thenReturn(Optional.empty());
@@ -177,6 +187,7 @@ class OrderServiceTest {
         assertThrows(NotFoundException.class, () -> orderService.getById(99L));
     }
 
+    // F8: the summary adds up revenue and groups the orders by status
     @Test
     void getSummary_calculatesTotalsAndGroupsByStatus() {
         Order o1 = new Order(1L, "A", 1L, List.of(), null, 1L, 10.00, "DELIVERED");
@@ -190,5 +201,39 @@ class OrderServiceTest {
         assertEquals(60.00, summary.getTotalRevenue(), 0.001);
         assertEquals(20.00, summary.getAverageOrderValue(), 0.001);
         assertEquals(2L, summary.getOrdersByStatus().get("DELIVERED"));
+    }
+
+    // Completing an order sets it to DELIVERED and makes its courier available again
+    @Test
+    void completeOrder_marksDeliveredAndFreesCourier() {
+        Courier courier = new Courier(5L, "Ruwan Jayasinghe", false);
+        Order order = new Order(5L, "Sanduni Herath", 5L, List.of(), null, 5L, 14.50, "ON_DELIVERY");
+        when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
+        when(courierRepository.findById(5L)).thenReturn(Optional.of(courier));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Order result = orderService.completeOrder(5L);
+
+        assertEquals("DELIVERED", result.getStatus());
+        assertTrue(courier.isAvailable());
+        verify(courierRepository).save(courier);
+    }
+
+    // An order that is already delivered cannot be completed again (409)
+    @Test
+    void completeOrder_alreadyDelivered_throwsConflict() {
+        Order order = new Order(1L, "Dilini", 1L, List.of(), null, 1L, 13.50, "DELIVERED");
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+
+        assertThrows(ConflictException.class, () -> orderService.completeOrder(1L));
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    // An order ID that does not exist gives 404
+    @Test
+    void completeOrder_missingId_throwsNotFound() {
+        when(orderRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> orderService.completeOrder(99L));
     }
 }

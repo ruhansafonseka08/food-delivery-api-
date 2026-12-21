@@ -10,6 +10,7 @@ import com.westminster.food_delivery.model.ExpressDelivery;
 import com.westminster.food_delivery.model.MenuItem;
 import com.westminster.food_delivery.model.Order;
 import com.westminster.food_delivery.model.OrderRequest;
+import com.westminster.food_delivery.model.OrderSummary;
 import com.westminster.food_delivery.model.ScheduledDelivery;
 import com.westminster.food_delivery.model.StandardDelivery;
 import com.westminster.food_delivery.repository.CourierRepository;
@@ -22,7 +23,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import com.westminster.food_delivery.model.OrderSummary;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -61,16 +61,43 @@ public class OrderService {
         return orderRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Order " + id + " not found"));
     }
+
+    // Marks an order as delivered and makes its courier available again
+    public Order completeOrder(Long id) {
+        // 404 if the order does not exist
+        Order order = getById(id);
+
+        // A delivered order cannot be completed twice (409)
+        if ("DELIVERED".equals(order.getStatus())) {
+            throw new ConflictException("Order " + id + " is already delivered");
+        }
+
+        order.setStatus("DELIVERED");
+
+        // Free the courier who was assigned to this order
+        if (order.getCourierId() != null) {
+            courierRepository.findById(order.getCourierId()).ifPresent(courier -> {
+                courier.setAvailable(true);
+                courierRepository.save(courier);
+            });
+        }
+
+        return orderRepository.save(order);
+    }
+
     // Summary using streams: count, total revenue, average and orders grouped by status
     public OrderSummary getSummary() {
         List<Order> orders = orderRepository.findAll();
 
+        // Add up the total price of every order
         double totalRevenue = orders.stream()
                 .mapToDouble(Order::getTotalPrice)
                 .sum();
 
+        // Average order value (0 if there are no orders, to avoid dividing by zero)
         double average = orders.isEmpty() ? 0.0 : totalRevenue / orders.size();
 
+        // Count how many orders have each status, e.g. {"DELIVERED": 4, "ON_DELIVERY": 1}
         Map<String, Long> byStatus = orders.stream()
                 .collect(Collectors.groupingBy(Order::getStatus, Collectors.counting()));
 
